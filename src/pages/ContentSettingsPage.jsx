@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Save } from "lucide-react";
+import { Plus, Trash2, Save, Upload } from "lucide-react";
 import { adminApi } from "../api/adminApi";
 
 export default function ContentSettingsPage() {
@@ -8,6 +8,7 @@ export default function ContentSettingsPage() {
   const [newCat, setNewCat] = useState({ name: "", slug: "", iconKey: "book" });
   const [popular, setPopular] = useState("");
   const [founder, setFounder] = useState({ title: "", subtitle: "", videoUrl: "", durationSec: 90 });
+  const [uploadingFounder, setUploadingFounder] = useState(false);
   const [settings, setSettings] = useState({ supportEmail: "", maintenanceMode: false });
   const [admins, setAdmins] = useState([]);
   const [newAdmin, setNewAdmin] = useState({ adminId: "", name: "", password: "", role: "CONTENT_ADMIN" });
@@ -17,16 +18,25 @@ export default function ContentSettingsPage() {
   async function load() {
     setError("");
     try {
-      const [catRes, popRes, setRes, admRes] = await Promise.all([
+      const [catRes, popRes, setRes, admRes, fndRes] = await Promise.all([
         adminApi.listCategories().catch(() => ({ data: [] })),
         adminApi.getPopularSearches().catch(() => ({ data: { queries: [] } })),
         adminApi.getSettings().catch(() => ({ data: {} })),
         adminApi.listAdmins().catch(() => ({ data: [] })),
+        adminApi.getFounderIntro().catch(() => ({ data: null })),
       ]);
       setCategories(catRes.data || []);
       setPopular((popRes.data?.queries || []).join("\n"));
       setSettings(setRes.data || {});
       setAdmins(admRes.data || []);
+      if (fndRes?.data) {
+        setFounder({
+          title: fndRes.data.title || "",
+          subtitle: fndRes.data.subtitle || "",
+          videoUrl: fndRes.data.videoUrl || "",
+          durationSec: fndRes.data.durationSec || 90,
+        });
+      }
     } catch (err) {
       setError(err.message);
     }
@@ -59,6 +69,36 @@ export default function ContentSettingsPage() {
       setNotice("Popular searches updated.");
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function handleFounderVideoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFounder(true);
+    setError("");
+    try {
+      const detectedDuration = await new Promise((resolve) => {
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.onloadedmetadata = () => {
+          URL.revokeObjectURL(v.src);
+          resolve(Math.round(v.duration || 0));
+        };
+        v.onerror = () => resolve(0);
+        v.src = URL.createObjectURL(file);
+      });
+      const { fileUrl, storage } = await adminApi.uploadMediaFile(file, "onboarding");
+      setFounder((prev) => ({
+        ...prev,
+        videoUrl: fileUrl,
+        durationSec: detectedDuration > 0 ? detectedDuration : prev.durationSec,
+      }));
+      setNotice(`Founder video uploaded (${storage}). Click Save Founder Video to publish.`);
+    } catch (err) {
+      setError(`Upload failed: ${err.message}`);
+    } finally {
+      setUploadingFounder(false);
     }
   }
 
@@ -209,11 +249,17 @@ export default function ContentSettingsPage() {
             </div>
             <div className="form-group">
               <label className="form-label">Video / HLS URL</label>
-              <input
-                className="input"
-                value={founder.videoUrl}
-                onChange={(e) => setFounder({ ...founder, videoUrl: e.target.value })}
-              />
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="input"
+                  value={founder.videoUrl}
+                  onChange={(e) => setFounder({ ...founder, videoUrl: e.target.value })}
+                />
+                <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
+                  <Upload size={14} /> {uploadingFounder ? "Uploading..." : "Upload Video"}
+                  <input type="file" accept="video/*" hidden onChange={handleFounderVideoUpload} disabled={uploadingFounder} />
+                </label>
+              </div>
             </div>
             <div className="form-group">
               <label className="form-label">Duration (seconds)</label>

@@ -24,8 +24,9 @@ export async function adminRequest(path, options = {}) {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
   const { accessToken } = getAdminTokens();
 
+  const isFormData = options.body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...options.headers,
   };
@@ -141,6 +142,32 @@ export const adminApi = {
       method: "POST",
       body: { fileName, fileType, folder },
     }),
+  uploadDirect: (file, folder = "lessons") => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return adminRequest(`/api/v1/admin/uploads/direct?folder=${encodeURIComponent(folder)}`, {
+      method: "POST",
+      body: fd,
+    });
+  },
+  uploadMediaFile: async (file, folder = "lessons") => {
+    try {
+      const res = await adminApi.getUploadUrl(file.name, file.type || "application/octet-stream", folder);
+      const { isS3, uploadUrl, fileUrl } = res.data || {};
+      if (isS3 && uploadUrl) {
+        const putRes = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        if (putRes.ok) {
+          return { fileUrl, storage: "s3" };
+        }
+      }
+    } catch (_) {}
+    const directRes = await adminApi.uploadDirect(file, folder);
+    return { fileUrl: directRes.data.fileUrl, storage: "server" };
+  },
 
   // Users
   listUsers: (params = {}) => {
@@ -195,6 +222,7 @@ export const adminApi = {
     adminRequest(`/api/v1/admin/legal/${type}`, { method: "PUT", body: { version, sections } }),
   getSettings: () => adminRequest("/api/v1/admin/settings"),
   saveSettings: (body) => adminRequest("/api/v1/admin/settings", { method: "PUT", body }),
+  getFounderIntro: () => adminRequest("/api/v1/admin/onboarding/founder-intro"),
   saveFounderIntro: (body) =>
     adminRequest("/api/v1/admin/onboarding/founder-intro", { method: "PUT", body }),
 };

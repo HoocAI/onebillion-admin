@@ -119,23 +119,40 @@ export default function CourseDetailPage() {
     setUploadingVideo(true);
     setError("");
     try {
-      const res = await adminApi.getUploadUrl(file.name, file.type || "video/mp4", "lessons");
-      const { isS3, uploadUrl, fileUrl } = res.data;
-      if (isS3 && uploadUrl) {
-        await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": file.type || "video/mp4" },
-          body: file,
-        });
-        setEditingLesson((prev) => ({ ...prev, videoUrl: fileUrl }));
-        setNotice("Video uploaded to S3.");
-      } else {
-        setError("S3 is not configured; paste a direct video/HLS URL instead.");
-      }
+      const detectedDuration = await new Promise((resolve) => {
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.onloadedmetadata = () => {
+          URL.revokeObjectURL(v.src);
+          resolve(Math.round(v.duration || 0));
+        };
+        v.onerror = () => resolve(0);
+        v.src = URL.createObjectURL(file);
+      });
+      const { fileUrl, storage } = await adminApi.uploadMediaFile(file, "lessons");
+      setEditingLesson((prev) => ({
+        ...prev,
+        videoUrl: fileUrl,
+        durationSec: detectedDuration > 0 ? detectedDuration : prev.durationSec,
+      }));
+      setNotice(`Video uploaded (${storage}).`);
     } catch (err) {
       setError(`Upload failed: ${err.message}`);
     } finally {
       setUploadingVideo(false);
+    }
+  }
+
+  async function handleThumbnailUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    try {
+      const { fileUrl } = await adminApi.uploadMediaFile(file, "thumbnails");
+      setCourseForm((prev) => ({ ...prev, thumbnailUrl: fileUrl }));
+      setNotice("Thumbnail uploaded.");
+    } catch (err) {
+      setError(`Thumbnail upload failed: ${err.message}`);
     }
   }
 
@@ -273,11 +290,17 @@ export default function CourseDetailPage() {
             </div>
             <div className="form-group">
               <label className="form-label">Thumbnail URL</label>
-              <input
-                className="input"
-                value={courseForm.thumbnailUrl}
-                onChange={(e) => setCourseForm({ ...courseForm, thumbnailUrl: e.target.value })}
-              />
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="input"
+                  value={courseForm.thumbnailUrl}
+                  onChange={(e) => setCourseForm({ ...courseForm, thumbnailUrl: e.target.value })}
+                />
+                <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
+                  <Upload size={14} /> Upload
+                  <input type="file" accept="image/*" hidden onChange={handleThumbnailUpload} />
+                </label>
+              </div>
             </div>
             <div className="form-group">
               <label className="form-label">What You'll Learn (one per line)</label>
