@@ -9,6 +9,12 @@ export default function ContentSettingsPage() {
   const [popular, setPopular] = useState("");
   const [founder, setFounder] = useState({ title: "", subtitle: "", videoUrl: "", durationSec: 90 });
   const [uploadingFounder, setUploadingFounder] = useState(false);
+  const [legalType, setLegalType] = useState("terms");
+  const [legalDocs, setLegalDocs] = useState({
+    terms: { version: "2026.1", sections: [] },
+    privacy: { version: "2026.1", sections: [] },
+    about: { version: "1.0.0", description: "", vision: "", mission: "", sections: [] },
+  });
   const [settings, setSettings] = useState({ supportEmail: "", maintenanceMode: false });
   const [admins, setAdmins] = useState([]);
   const [newAdmin, setNewAdmin] = useState({ adminId: "", name: "", password: "", role: "CONTENT_ADMIN" });
@@ -18,12 +24,15 @@ export default function ContentSettingsPage() {
   async function load() {
     setError("");
     try {
-      const [catRes, popRes, setRes, admRes, fndRes] = await Promise.all([
+      const [catRes, popRes, setRes, admRes, fndRes, termsRes, privRes, aboutRes] = await Promise.all([
         adminApi.listCategories().catch(() => ({ data: [] })),
         adminApi.getPopularSearches().catch(() => ({ data: { queries: [] } })),
         adminApi.getSettings().catch(() => ({ data: {} })),
         adminApi.listAdmins().catch(() => ({ data: [] })),
         adminApi.getFounderIntro().catch(() => ({ data: null })),
+        adminApi.getTerms().catch(() => ({ data: null })),
+        adminApi.getPrivacy().catch(() => ({ data: null })),
+        adminApi.getAbout().catch(() => ({ data: null })),
       ]);
       setCategories(catRes.data || []);
       setPopular((popRes.data?.queries || []).join("\n"));
@@ -37,6 +46,23 @@ export default function ContentSettingsPage() {
           durationSec: fndRes.data.durationSec || 90,
         });
       }
+      setLegalDocs({
+        terms: {
+          version: termsRes?.data?.version || "2026.1",
+          sections: termsRes?.data?.sections || [],
+        },
+        privacy: {
+          version: privRes?.data?.version || "2026.1",
+          sections: privRes?.data?.sections || [],
+        },
+        about: {
+          version: aboutRes?.data?.version || "1.0.0",
+          description: aboutRes?.data?.description || "",
+          vision: aboutRes?.data?.vision || "",
+          mission: aboutRes?.data?.mission || "",
+          sections: aboutRes?.data?.sections || [],
+        },
+      });
     } catch (err) {
       setError(err.message);
     }
@@ -112,6 +138,46 @@ export default function ContentSettingsPage() {
     }
   }
 
+  async function handleSaveLegal(e) {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      await adminApi.saveLegal(legalType, legalDocs[legalType]);
+      setNotice(`${legalType === "terms" ? "Terms & Conditions" : legalType === "privacy" ? "Privacy Policy" : "About"} saved.`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function updateLegalSection(idx, field, val) {
+    setLegalDocs((prev) => {
+      const nextSections = [...(prev[legalType].sections || [])];
+      nextSections[idx] = { ...nextSections[idx], [field]: val };
+      return { ...prev, [legalType]: { ...prev[legalType], sections: nextSections } };
+    });
+  }
+
+  function addLegalSection() {
+    setLegalDocs((prev) => ({
+      ...prev,
+      [legalType]: {
+        ...prev[legalType],
+        sections: [...(prev[legalType].sections || []), { title: "", body: "" }],
+      },
+    }));
+  }
+
+  function removeLegalSection(idx) {
+    setLegalDocs((prev) => ({
+      ...prev,
+      [legalType]: {
+        ...prev[legalType],
+        sections: (prev[legalType].sections || []).filter((_, i) => i !== idx),
+      },
+    }));
+  }
+
   async function handleSaveSettings(e) {
     e.preventDefault();
     try {
@@ -147,6 +213,7 @@ export default function ContentSettingsPage() {
         {[
           ["categories", "Disciplines & Search"],
           ["founder", "Founder Video"],
+          ["legal", "Legal & About"],
           ["settings", "App Settings"],
           ["admins", "Admin Users"],
         ].map(([k, label]) => (
@@ -272,6 +339,137 @@ export default function ContentSettingsPage() {
             </div>
             <button type="submit" className="btn btn-primary">
               <Save size={14} /> Save Founder Video
+            </button>
+          </form>
+        </div>
+      )}
+
+      {tab === "legal" && (
+        <div className="card" style={{ maxWidth: 760 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+            {[
+              ["terms", "Terms & Conditions"],
+              ["privacy", "Privacy Policy"],
+              ["about", "About ONEBILLION"],
+            ].map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={`btn btn-sm ${legalType === k ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setLegalType(k)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleSaveLegal}>
+            <div className="form-group">
+              <label className="form-label">Version</label>
+              <input
+                className="input"
+                value={legalDocs[legalType].version || ""}
+                onChange={(e) =>
+                  setLegalDocs((prev) => ({
+                    ...prev,
+                    [legalType]: { ...prev[legalType], version: e.target.value },
+                  }))
+                }
+                required
+              />
+            </div>
+
+            {legalType === "about" && (
+              <>
+                <div className="form-group">
+                  <label className="form-label">Description</label>
+                  <textarea
+                    className="textarea"
+                    rows={3}
+                    value={legalDocs.about.description || ""}
+                    onChange={(e) =>
+                      setLegalDocs((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, description: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Vision</label>
+                  <input
+                    className="input"
+                    value={legalDocs.about.vision || ""}
+                    onChange={(e) =>
+                      setLegalDocs((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, vision: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Mission</label>
+                  <input
+                    className="input"
+                    value={legalDocs.about.mission || ""}
+                    onChange={(e) =>
+                      setLegalDocs((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, mission: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <label className="form-label" style={{ margin: 0 }}>Sections</label>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={addLegalSection}>
+                <Plus size={13} /> Add Section
+              </button>
+            </div>
+
+            {(legalDocs[legalType].sections || []).map((sec, idx) => (
+              <div
+                key={idx}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: 12,
+                  marginBottom: 12,
+                }}
+              >
+                <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                  <input
+                    className="input"
+                    placeholder="Section Title"
+                    value={sec.title || ""}
+                    onChange={(e) => updateLegalSection(idx, "title", e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => removeLegalSection(idx)}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  placeholder="Section Body"
+                  value={sec.body || ""}
+                  onChange={(e) => updateLegalSection(idx, "body", e.target.value)}
+                  required
+                />
+              </div>
+            ))}
+
+            <button type="submit" className="btn btn-primary">
+              <Save size={14} /> Save {legalType === "terms" ? "Terms" : legalType === "privacy" ? "Privacy Policy" : "About"}
             </button>
           </form>
         </div>

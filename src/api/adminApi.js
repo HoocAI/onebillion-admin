@@ -216,10 +216,14 @@ export const adminApi = {
   getPopularSearches: () => adminRequest("/api/v1/admin/popular-searches"),
   savePopularSearches: (queries) =>
     adminRequest("/api/v1/admin/popular-searches", { method: "PUT", body: { queries } }),
+  getAbout: () => adminRequest("/api/v1/app/about"),
   getTerms: () => adminRequest("/api/v1/legal/terms"),
   getPrivacy: () => adminRequest("/api/v1/legal/privacy"),
-  saveLegal: (type, version, sections) =>
-    adminRequest(`/api/v1/admin/legal/${type}`, { method: "PUT", body: { version, sections } }),
+  saveLegal: (type, body) =>
+    adminRequest(`/api/v1/admin/legal/${type}`, {
+      method: "PUT",
+      body: typeof body === "object" && body.version !== undefined ? body : { version: body, sections: arguments[2] },
+    }),
   getSettings: () => adminRequest("/api/v1/admin/settings"),
   saveSettings: (body) => adminRequest("/api/v1/admin/settings", { method: "PUT", body }),
   getFounderIntro: () => adminRequest("/api/v1/admin/onboarding/founder-intro"),
