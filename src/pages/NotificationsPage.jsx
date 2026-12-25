@@ -47,9 +47,15 @@ export default function NotificationsPage() {
         deeplink: form.deeplink,
         audience: { type: "all" },
       });
-      await adminApi.sendCampaign(created.data._id);
+      const sendRes = await adminApi.sendCampaign(created.data._id);
+      const stats = sendRes?.data?.stats || {};
+      const fcmOk = sendRes?.data?.fcmConfigured !== false;
       setForm({ title: "", body: "", deeplink: "home" });
-      setNotice("Campaign sent to all active users.");
+      if (!fcmOk) {
+        setError("Saved to user inboxes, but FCM is NOT configured on the backend server (missing Firebase service account env vars).");
+      } else {
+        setNotice(`Campaign sent: ${stats.totalRecipients ?? 0} inbox, ${stats.sentCount ?? 0} push notifications delivered.`);
+      }
       load();
     } catch (err) {
       setError(err.message);
