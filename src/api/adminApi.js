@@ -142,12 +142,33 @@ export const adminApi = {
       method: "POST",
       body: { fileName, fileType, folder },
     }),
-  uploadDirect: (file, folder = "lessons") => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return adminRequest(`/api/v1/admin/uploads/direct?folder=${encodeURIComponent(folder)}`, {
+  uploadDirect: async (file, folder = "lessons") => {
+    const CHUNK_SIZE = 512 * 1024;
+    if (file.size <= 700 * 1024) {
+      const fd = new FormData();
+      fd.append("file", file);
+      return adminRequest(`/api/v1/admin/uploads/direct?folder=${encodeURIComponent(folder)}`, {
+        method: "POST",
+        body: fd,
+      });
+    }
+    const initRes = await adminRequest("/api/v1/admin/uploads/direct/init", {
       method: "POST",
-      body: fd,
+      body: { fileName: file.name, folder },
+    });
+    const { uploadId, folder: safeFolder } = initRes.data;
+    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+      const slice = file.slice(offset, offset + CHUNK_SIZE);
+      const fd = new FormData();
+      fd.append("chunk", slice, file.name);
+      await adminRequest(
+        `/api/v1/admin/uploads/direct/chunk?uploadId=${encodeURIComponent(uploadId)}&folder=${encodeURIComponent(safeFolder)}`,
+        { method: "POST", body: fd }
+      );
+    }
+    return adminRequest("/api/v1/admin/uploads/direct/complete", {
+      method: "POST",
+      body: { uploadId, folder: safeFolder },
     });
   },
   uploadMediaFile: async (file, folder = "lessons") => {
