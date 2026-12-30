@@ -9,6 +9,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import BrandLogo from "./BrandLogo";
 
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -26,11 +27,7 @@ export default function Layout() {
     <div className="admin-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">1B</div>
-          <div>
-            <div className="brand-title">ONEBILLION</div>
-            <div className="brand-sub">Admin Console</div>
-          </div>
+          <BrandLogo size={36} subtitle="Admin Console" />
         </div>
 
         <nav className="nav-list">

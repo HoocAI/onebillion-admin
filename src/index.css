@@ -393,3 +393,41 @@ th {
   font-size: 13px;
   margin-bottom: 16px;
 }
+
+/* UI Polish Overrides */
+body {
+  background-image: radial-gradient(circle at 80% 0%, rgba(201, 163, 74, 0.06), transparent 45%);
+}
+
+.card {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn {
+  transition: all 0.15s ease;
+}
+
+.btn-primary {
+  box-shadow: 0 4px 14px rgba(201, 163, 74, 0.22);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(201, 163, 74, 0.32);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--gold-primary);
+  box-shadow: 0 0 0 3px rgba(201, 163, 74, 0.14);
+}
+
+tbody tr:hover {
+  background: rgba(201, 163, 74, 0.04);
+}
+
+.modal-backdrop {
+  backdrop-filter: blur(6px);
+}
