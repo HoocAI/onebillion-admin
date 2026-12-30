@@ -7,7 +7,7 @@ export default function ContentSettingsPage() {
   const [categories, setCategories] = useState([]);
   const [newCat, setNewCat] = useState({ name: "", slug: "", iconKey: "book" });
   const [popular, setPopular] = useState("");
-  const [founder, setFounder] = useState({ title: "", subtitle: "", videoUrl: "", durationSec: 90 });
+  const [founder, setFounder] = useState({ title: "", subtitle: "", videoUrl: "", thumbnailUrl: "", durationSec: 90 });
   const [uploadingFounder, setUploadingFounder] = useState(false);
   const [legalType, setLegalType] = useState("terms");
   const [legalDocs, setLegalDocs] = useState({
@@ -43,6 +43,7 @@ export default function ContentSettingsPage() {
           title: fndRes.data.title || "",
           subtitle: fndRes.data.subtitle || "",
           videoUrl: fndRes.data.videoUrl || "",
+          thumbnailUrl: fndRes.data.thumbnailUrl || "",
           durationSec: fndRes.data.durationSec || 90,
         });
       }
@@ -128,11 +129,30 @@ export default function ContentSettingsPage() {
     }
   }
 
+  async function handleFounderThumbnailUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    try {
+      const { fileUrl } = await adminApi.uploadMediaFile(file, "thumbnails");
+      setFounder((prev) => ({ ...prev, thumbnailUrl: fileUrl }));
+      setNotice("Founder thumbnail uploaded. Click Save Founder Video to publish.");
+    } catch (err) {
+      setError(`Thumbnail upload failed: ${err.message}`);
+    }
+  }
+
   async function handleSaveFounder(e) {
     e.preventDefault();
+    setError("");
+    setNotice("");
     try {
-      await adminApi.saveFounderIntro(founder);
+      await adminApi.saveFounderIntro({
+        ...founder,
+        manifestUrl: String(founder.videoUrl || "").includes(".m3u8") ? founder.videoUrl : null,
+      });
       setNotice("Founder intro video updated.");
+      load();
     } catch (err) {
       setError(err.message);
     }
@@ -328,6 +348,32 @@ export default function ContentSettingsPage() {
                 </label>
               </div>
             </div>
+            <div className="form-group">
+              <label className="form-label">Thumbnail URL</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="input"
+                  value={founder.thumbnailUrl || ""}
+                  onChange={(e) => setFounder({ ...founder, thumbnailUrl: e.target.value })}
+                  placeholder="https://..."
+                />
+                <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
+                  <Upload size={14} /> Upload
+                  <input type="file" accept="image/*" hidden onChange={handleFounderThumbnailUpload} />
+                </label>
+              </div>
+            </div>
+            {founder.videoUrl && (
+              <div className="form-group">
+                <label className="form-label">Preview</label>
+                <video
+                  src={founder.videoUrl}
+                  poster={founder.thumbnailUrl || undefined}
+                  controls
+                  style={{ width: "100%", maxHeight: 240, borderRadius: 10, background: "#000" }}
+                />
+              </div>
+            )}
             <div className="form-group">
               <label className="form-label">Duration (seconds)</label>
               <input

@@ -198,9 +198,15 @@ export const adminApi = {
   getUserEnrollments: (id) => adminRequest(`/api/v1/admin/users/${id}/enrollments`),
   getUserActivity: (id) => adminRequest(`/api/v1/admin/users/${id}/activity`),
   suspendUser: (id, reasonCode = "admin_action") =>
-    adminRequest(`/api/v1/admin/users/${id}/suspensions`, { method: "POST", body: { reasonCode } }),
+    adminRequest(`/api/v1/admin/users/${id}/block`, { method: "POST", body: { reason: reasonCode } }),
   unsuspendUser: (id) =>
-    adminRequest(`/api/v1/admin/users/${id}/suspensions/active`, { method: "DELETE" }),
+    adminRequest(`/api/v1/admin/users/${id}/unblock`, { method: "POST" }),
+  updateUser: (id, body) =>
+    adminRequest(`/api/v1/admin/users/${id}`, { method: "PATCH", body }),
+  deleteUser: (id, hard = false) =>
+    adminRequest(`/api/v1/admin/users/${id}${hard ? "?hard=true" : ""}`, { method: "DELETE" }),
+  notifySingleUser: (id, title, body) =>
+    adminRequest(`/api/v1/admin/users/${id}/notify`, { method: "POST", body: { title, body } }),
   revokeUserSessions: (id) =>
     adminRequest(`/api/v1/admin/users/${id}/revoke-sessions`, { method: "POST" }),
   resetUserProgress: (id, courseId) =>
