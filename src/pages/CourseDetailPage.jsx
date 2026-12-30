@@ -11,6 +11,8 @@ export default function CourseDetailPage() {
   const [notice, setNotice] = useState("");
   const [editingLesson, setEditingLesson] = useState(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [modalNotice, setModalNotice] = useState("");
 
   const [courseForm, setCourseForm] = useState({
     title: "",
@@ -70,6 +72,8 @@ export default function CourseDetailPage() {
   }
 
   function openNewLesson() {
+    setModalError("");
+    setModalNotice("");
     setEditingLesson({
       id: null,
       title: "",
@@ -83,6 +87,8 @@ export default function CourseDetailPage() {
   }
 
   function openEditLesson(lesson) {
+    setModalError("");
+    setModalNotice("");
     const fmt = (sec) => {
       const m = Math.floor(sec / 60);
       const s = String(sec % 60).padStart(2, "0");
@@ -117,7 +123,8 @@ export default function CourseDetailPage() {
     const file = e.target.files?.[0];
     if (!file || !editingLesson) return;
     setUploadingVideo(true);
-    setError("");
+    setModalError("");
+    setModalNotice("");
     try {
       const detectedDuration = await new Promise((resolve) => {
         const v = document.createElement("video");
@@ -135,9 +142,9 @@ export default function CourseDetailPage() {
         videoUrl: fileUrl,
         durationSec: detectedDuration > 0 ? detectedDuration : prev.durationSec,
       }));
-      setNotice(`Video uploaded (${storage}).`);
+      setModalNotice(`Video uploaded (${storage.toUpperCase()}). Click "Save Lesson" below to save.`);
     } catch (err) {
-      setError(`Upload failed: ${err.message}`);
+      setModalError(`Upload failed: ${err.message}`);
     } finally {
       setUploadingVideo(false);
     }
@@ -344,118 +351,144 @@ export default function CourseDetailPage() {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600 }}>
-                      {l.order}. {l.title}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                        <span>
+                          {l.order}. {l.title}
+                        </span>
+                        <span
+                          className={`badge ${l.videoStatus === "ready" && (l.videoUrl || l.manifestUrl) ? "badge-green" : "badge-amber"}`}
+                          style={{ fontSize: 11 }}
+                        >
+                          {l.videoStatus === "ready" && (l.videoUrl || l.manifestUrl) ? "Video Ready" : "No Video"}
+                        </span>
+                      </div>
+                        <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
+                          {Math.round((l.durationSec || 0) / 60)} min · {l.chapters?.length || 0} chapters ·{" "}
+                          {l.keyTakeaways?.length || 0} takeaways
+                        </div>
+                      </div>
+                      <div className="row">
+                        <button className="btn btn-secondary btn-sm" onClick={() => openEditLesson(l)}>
+                          Edit
+                        </button>
+                        <button className="btn btn-danger btn-sm" onClick={() => handleDeleteLesson(l.id)}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      {Math.round((l.durationSec || 0) / 60)} min · {l.chapters?.length || 0} chapters ·{" "}
-                      {l.keyTakeaways?.length || 0} takeaways
-                    </div>
-                  </div>
-                  <div className="row">
-                    <button className="btn btn-secondary btn-sm" onClick={() => openEditLesson(l)}>
-                      Edit
-                    </button>
-                    <button className="btn btn-danger btn-sm" onClick={() => handleDeleteLesson(l.id)}>
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
               ))}
-            </div>
+                  </div>
           )}
-        </div>
+                </div>
       </div>
 
       {editingLesson && (
-        <div className="modal-backdrop" onClick={() => setEditingLesson(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginBottom: 16 }}>{editingLesson.id ? "Edit Lesson" : "Add Lesson"}</h2>
-            <form onSubmit={handleSaveLesson}>
-              <div className="form-group">
-                <label className="form-label">Lesson Title</label>
-                <input
-                  className="input"
-                  value={editingLesson.title}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, title: e.target.value })}
-                  required
-                />
+            <div className="modal-backdrop" onClick={() => setEditingLesson(null)}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <h2 style={{ marginBottom: 16 }}>{editingLesson.id ? "Edit Lesson" : "Add Lesson"}</h2>
+                {modalError && <div className="error-banner">{modalError}</div>}
+                {modalNotice && <div className="success-banner">{modalNotice}</div>}
+                <form onSubmit={handleSaveLesson}>
+                  <div className="form-group">
+                    <label className="form-label">Lesson Title</label>
+                    <input
+                      className="input"
+                      value={editingLesson.title}
+                      onChange={(e) => setEditingLesson({ ...editingLesson, title: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="grid-2">
+                    <div className="form-group">
+                      <label className="form-label">Video URL (or upload below)</label>
+                      <input
+                        className="input"
+                        value={editingLesson.videoUrl}
+                        onChange={(e) => setEditingLesson({ ...editingLesson, videoUrl: e.target.value })}
+                        placeholder="https://..."
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Duration (seconds)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        value={editingLesson.durationSec}
+                        onChange={(e) => setEditingLesson({ ...editingLesson, durationSec: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                      <label className="btn btn-secondary btn-sm" style={{ width: "fit-content", cursor: "pointer" }}>
+                        <Upload size={14} /> {uploadingVideo ? "Uploading video..." : "Upload Video File to S3"}
+                        <input type="file" accept="video/*" hidden onChange={handleVideoFileUpload} disabled={uploadingVideo} />
+                      </label>
+                  </div>
+                  {editingLesson.videoUrl && (
+                    <div className="form-group">
+                      <video
+                        src={editingLesson.videoUrl}
+                        controls
+                        style={{ width: "100%", maxHeight: 180, borderRadius: 8, background: "#000" }}
+                      />
+                    </div>
+                  )}
+                  <div className="form-group">
+                    <label className="form-label">Overview</label>
+                    <textarea
+                      className="textarea"
+                      rows={2}
+                      value={editingLesson.overview}
+                      onChange={(e) => setEditingLesson({ ...editingLesson, overview: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Key Takeaways (one per line)</label>
+                    <textarea
+                      className="textarea"
+                      rows={2}
+                      value={editingLesson.keyTakeawaysText}
+                      onChange={(e) => setEditingLesson({ ...editingLesson, keyTakeawaysText: e.target.value })}
+                    />
+                  </div>
+                  <details style={{ marginBottom: 14 }}>
+                    <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--text-secondary)", fontWeight: 500 }}>
+                      Optional: Chapters &amp; Transcript
+                    </summary>
+                    <div style={{ marginTop: 10 }}>
+                      <div className="form-group">
+                        <label className="form-label">Chapters (format: MM:SS Chapter Title)</label>
+                        <textarea
+                          className="textarea"
+                          rows={3}
+                          value={editingLesson.chaptersText}
+                          onChange={(e) => setEditingLesson({ ...editingLesson, chaptersText: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Transcript (format: MM:SS Spoken text)</label>
+                        <textarea
+                          className="textarea"
+                          rows={3}
+                          value={editingLesson.transcriptText}
+                          onChange={(e) => setEditingLesson({ ...editingLesson, transcriptText: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </details>
+                  <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+                    <button type="button" className="btn btn-secondary" onClick={() => setEditingLesson(null)}>
+                      Cancel
+                    </button>
+                      <button type="submit" className="btn btn-primary" disabled={uploadingVideo}>
+                        {uploadingVideo ? "Uploading..." : "Save Lesson"}
+                      </button>
+                  </div>
+                </form>
               </div>
-              <div className="form-group">
-                <label className="form-label">Overview</label>
-                <textarea
-                  className="textarea"
-                  rows={2}
-                  value={editingLesson.overview}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, overview: e.target.value })}
-                />
-              </div>
-              <div className="grid-2">
-                <div className="form-group">
-                  <label className="form-label">Video URL (or upload to S3)</label>
-                  <input
-                    className="input"
-                    value={editingLesson.videoUrl}
-                    onChange={(e) => setEditingLesson({ ...editingLesson, videoUrl: e.target.value })}
-                    placeholder="https://..."
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Duration (seconds)</label>
-                  <input
-                    className="input"
-                    type="number"
-                    min={0}
-                    value={editingLesson.durationSec}
-                    onChange={(e) => setEditingLesson({ ...editingLesson, durationSec: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="btn btn-secondary btn-sm" style={{ width: "fit-content" }}>
-                  <Upload size={14} /> {uploadingVideo ? "Uploading..." : "Upload Video File to S3"}
-                  <input type="file" accept="video/*" hidden onChange={handleVideoFileUpload} disabled={uploadingVideo} />
-                </label>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Key Takeaways (one per line)</label>
-                <textarea
-                  className="textarea"
-                  rows={3}
-                  value={editingLesson.keyTakeawaysText}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, keyTakeawaysText: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Chapters (format: MM:SS Chapter Title)</label>
-                <textarea
-                  className="textarea"
-                  rows={3}
-                  value={editingLesson.chaptersText}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, chaptersText: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Transcript (format: MM:SS Spoken text)</label>
-                <textarea
-                  className="textarea"
-                  rows={4}
-                  value={editingLesson.transcriptText}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, transcriptText: e.target.value })}
-                />
-              </div>
-              <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingLesson(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Save Lesson
-                </button>
-              </div>
-            </form>
-          </div>
+            </div>
+          )}
         </div>
-      )}
-    </div>
-  );
+        );
 }
